@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Transformation Center</title>
+<style>
+  /* ---- Design tokens (from validated data-viz palette) ---- */
+  :root{
+    color-scheme: light;
+    --plane:#f9f9f7;
+    --surface-1:#fcfcfb;
+    --text-primary:#0b0b0b;
+    --text-secondary:#52514e;
+    --muted:#898781;
+    --grid:#e1e0d9;
+    --baseline:#c3c2b7;
+    --border:rgba(11,11,11,0.10);
+    --series-1:#2a78d6;      /* AI / after */
+    --series-1-soft:#cde2fb;
+    --hybrid:#1baf7a;        /* hybrid owner */
+    --before:#a9a79f;        /* legacy / before */
+    --before-soft:#e7e6e0;
+    --good:#006300;          /* positive delta text */
+    --good-solid:#0ca30c;
+    --warn:#eda100;
+    --shadow:0 1px 2px rgba(11,11,11,.05),0 8px 24px rgba(11,11,11,.06);
+  }
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --plane:#0d0d0d;
+    --surface-1:#1a1a19;
+    --text-primary:#ffffff;
+    --text-secondary:#c3c2b7;
+    --muted:#898781;
+    --grid:#2c2c2a;
+    --baseline:#383835;
+    --border:rgba(255,255,255,0.10);
+    --series-1:#3987e5;
+    --series-1-soft:#12315a;
+    --hybrid:#199e70;
+    --before:#6f6e68;
+    --before-soft:#2a2a28;
+    --good:#0ca30c;
+    --good-solid:#0ca30c;
+    --warn:#c98500;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.5);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--plane);
+    color:var(--text-primary);
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+    line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 22px 64px}
+
+  /* ---- Header ---- */
+  header.top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand .logo{width:38px;height:38px;border-radius:9px;background:linear-gradient(135deg,var(--series-1),var(--hybrid));display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px;box-shadow:var(--shadow)}
+  .brand h1{font-size:19px;margin:0;letter-spacing:-.01em}
+  .brand p{margin:1px 0 0;font-size:13px;color:var(--text-secondary)}
+  .theme-btn{border:1px solid var(--border);background:var(--surface-1);color:var(--text-secondary);border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  .theme-btn:hover{color:var(--text-primary)}
+
+  .lede{margin:22px 0 20px;font-size:15px;color:var(--text-secondary);max-width:760px}
+  .lede strong{color:var(--text-primary)}
+
+  /* ---- Controls ---- */
+  .controls{background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:18px;box-shadow:var(--shadow);margin-bottom:22px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .tab{flex:1 1 220px;text-align:left;border:1px solid var(--border);background:var(--plane);border-radius:11px;padding:12px 14px;cursor:pointer;transition:border-color .15s,box-shadow .15s;font-family:inherit;color:var(--text-primary)}
+  .tab:hover{border-color:var(--series-1)}
+  .tab[aria-selected="true"]{border-color:var(--series-1);box-shadow:inset 0 0 0 1px var(--series-1);background:var(--surface-1)}
+  .tab .tab-top{display:flex;align-items:center;gap:9px}
+  .tab .ico{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:15px;background:var(--series-1-soft);color:var(--series-1)}
+  .tab .tab-name{font-weight:650;font-size:14px}
+  .tab .tab-fn{font-size:12px;color:var(--muted);margin-top:5px}
+  .tab.add{border-style:dashed;display:flex;align-items:center;justify-content:center;min-height:64px;color:var(--series-1);font-weight:650;font-size:13px;flex:1 1 180px}
+  .tab.add:hover{background:var(--series-1-soft)}
+
+  /* ---- custom scenario builder ---- */
+  .builder{border-top:1px solid var(--border);margin-top:16px;padding-top:16px;display:none}
+  .builder.open{display:block}
+  .builder h3{font-size:14px;margin:0 0 3px}
+  .builder .b-sub{font-size:12.5px;color:var(--muted);margin:0 0 14px}
+  .fields{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  @media(max-width:820px){.fields{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:480px){.fields{grid-template-columns:1fr}}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:650;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.03em}
+  .field input{border:1px solid var(--border);background:var(--plane);color:var(--text-primary);border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;width:100%}
+  .field input:focus{outline:none;border-color:var(--series-1);box-shadow:inset 0 0 0 1px var(--series-1)}
+  .field .hint{font-size:10.5px;color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0}
+  .builder-actions{display:flex;gap:10px;margin-top:14px;align-items:center}
+  .btn-primary{background:var(--series-1);color:#fff;border:none;border-radius:9px;padding:10px 18px;font-size:13px;font-weight:650;cursor:pointer;font-family:inherit}
+  .btn-primary:hover{filter:brightness(1.06)}
+  .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text-secondary);border-radius:9px;padding:10px 16px;font-size:13px;cursor:pointer;font-family:inherit}
+  .btn-ghost:hover{color:var(--text-primary)}
+  .b-err{font-size:12px;color:var(--warn);font-weight:600}
+
+  .slider-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .slider-row label{font-size:13px;color:var(--text-secondary);font-weight:600}
+  .slider-wrap{flex:1 1 320px;display:flex;align-items:center;gap:14px}
+  input[type=range]{flex:1;accent-color:var(--series-1);height:4px}
+  .adopt-val{font-variant-numeric:tabular-nums;font-weight:700;font-size:26px;min-width:74px;text-align:right;letter-spacing:-.02em}
+  .adopt-val small{font-size:14px;color:var(--muted);font-weight:600}
+  .presets{display:flex;gap:6px}
+  .preset{border:1px solid var(--border);background:var(--plane);color:var(--text-secondary);border-radius:20px;padding:5px 12px;font-size:12px;cursor:pointer;font-family:inherit}
+  .preset:hover{border-color:var(--series-1);color:var(--text-primary)}
+
+  /* ---- KPI tiles ---- */
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px}
+  @media(max-width:820px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:520px){.kpis{grid-template-columns:1fr}}
+  .kpi{background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:16px 17px;box-shadow:var(--shadow)}
+  .kpi .k-label{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .kpi .k-val{font-size:30px;font-weight:700;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
+  .kpi .k-val .unit{font-size:15px;color:var(--text-secondary);font-weight:600;margin-left:3px}
+  .kpi .k-delta{font-size:13px;font-weight:650;margin-top:6px;display:inline-flex;align-items:center;gap:5px}
+  .kpi .k-delta.up{color:var(--good)}
+  .kpi .k-delta .arrow{font-size:11px}
+  .kpi .k-sub{font-size:12px;color:var(--muted);margin-top:2px}
+
+  /* ---- Panels / charts ---- */
+  .grid2{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;margin-bottom:22px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  .panel{background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:18px;box-shadow:var(--shadow)}
+  .panel h2{font-size:14px;margin:0 0 2px;letter-spacing:-.01em}
+  .panel .p-sub{font-size:12.5px;color:var(--muted);margin:0 0 12px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin-top:10px}
+  .legend .lg{display:inline-flex;align-items:center;gap:6px}
+  .legend .sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+  svg{display:block;width:100%;overflow:visible}
+  .tick{fill:var(--muted);font-size:11px}
+  .axis-line{stroke:var(--baseline);stroke-width:1}
+  .grid-line{stroke:var(--grid);stroke-width:1}
+
+  /* tooltip */
+  .tt{position:fixed;pointer-events:none;background:var(--text-primary);color:var(--surface-1);padding:7px 10px;border-radius:8px;font-size:12px;line-height:1.35;box-shadow:var(--shadow);opacity:0;transition:opacity .1s;z-index:50;white-space:nowrap}
+  .tt b{font-weight:700}
+
+  /* ---- Workflow steps ---- */
+  .flow{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+  .step{display:grid;grid-template-columns:150px 1fr 84px;gap:14px;align-items:center}
+  .step .s-name{font-size:13px;font-weight:600}
+  .step .s-name .owner{display:block;font-size:11px;font-weight:600;margin-top:3px}
+  .owner.ai{color:var(--series-1)} .owner.human{color:var(--muted)} .owner.hybrid{color:var(--hybrid)}
+  .bar-track{position:relative;height:26px;background:var(--plane);border-radius:6px;border:1px solid var(--border);overflow:hidden}
+  .bar-before{position:absolute;left:0;top:0;bottom:0;background:var(--before-soft);border-right:2px dashed var(--before)}
+  .bar-after{position:absolute;left:0;top:0;bottom:0;background:var(--series-1);border-radius:6px 0 0 6px;transition:width .5s cubic-bezier(.4,0,.2,1)}
+  .bar-after.hy{background:var(--hybrid)}
+  .step .s-time{font-size:12px;text-align:right;font-variant-numeric:tabular-nums;color:var(--text-secondary)}
+  .step .s-time b{color:var(--text-primary)}
+
+  /* ---- ROI ---- */
+  .roi{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:2px}
+  @media(max-width:640px){.roi{grid-template-columns:1fr}}
+  .roi .r-cell{padding:14px 4px;text-align:center}
+  .roi .r-val{font-size:32px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .roi .r-val.pos{color:var(--good)}
+  .roi .r-label{font-size:12px;color:var(--muted);margin-top:4px}
+  .roi-bar{height:10px;border-radius:6px;background:var(--plane);border:1px solid var(--border);overflow:hidden;margin-top:16px;display:flex}
+  .roi-bar .seg-cost{background:var(--before)} .roi-bar .seg-save{background:var(--series-1)}
+
+  /* ---- Transformation roadmap ---- */
+  .road{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:6px}
+  @media(max-width:860px){.road{grid-template-columns:1fr;gap:10px}}
+  .phase{position:relative;padding:16px 15px;border:1px solid var(--border);background:var(--plane);transition:background .3s,border-color .3s,box-shadow .3s}
+  .phase:first-child{border-radius:12px 0 0 12px}
+  .phase:last-child{border-radius:0 12px 12px 0}
+  @media(max-width:860px){.phase,.phase:first-child,.phase:last-child{border-radius:12px}}
+  .phase .ph-head{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+  .phase .ph-dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--before-soft);color:var(--text-secondary);flex-shrink:0}
+  .phase .ph-name{font-size:13px;font-weight:700;letter-spacing:-.01em}
+  .phase .ph-range{font-size:11px;color:var(--muted);font-weight:600;margin-left:auto;font-variant-numeric:tabular-nums}
+  .phase .ph-invest{font-size:12px;color:var(--text-secondary);line-height:1.4}
+  .phase .ph-build{font-size:12px;color:var(--text-secondary);line-height:1.4;margin-top:9px}
+  .phase .ph-tag{display:inline-block;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--series-1);background:var(--series-1-soft);border-radius:5px;padding:1px 6px;margin-right:5px;vertical-align:1px}
+  .phase .ph-cost{font-size:13px;font-weight:700;color:var(--text-primary);margin-top:10px;font-variant-numeric:tabular-nums}
+  .phase .ph-cost-lbl{font-size:10.5px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .phase .ph-owner{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin-top:10px;padding:2px 8px;border-radius:20px;background:var(--before-soft);color:var(--text-secondary)}
+  .phase.active{background:var(--surface-1);border-color:var(--series-1);box-shadow:inset 0 0 0 1px var(--series-1),var(--shadow);z-index:2}
+  .phase.active .ph-dot{background:var(--series-1);color:#fff}
+  .phase.done .ph-dot{background:var(--hybrid);color:#fff}
+  .phase.active .ph-owner{background:var(--series-1-soft);color:var(--series-1)}
+  .phase.done{background:var(--surface-1)}
+
+  footer{margin-top:30px;font-size:12px;color:var(--muted);border-top:1px solid var(--border);padding-top:16px}
+  footer b{color:var(--text-secondary)}
+  .note{font-size:12px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-label="AI Transformation Center" title="AI Transformation Center">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
+          <path d="M12 2.5l1.9 5.1a4 4 0 0 0 2.5 2.5L21.5 12l-5.1 1.9a4 4 0 0 0-2.5 2.5L12 21.5l-1.9-5.1a4 4 0 0 0-2.5-2.5L2.5 12l5.1-1.9a4 4 0 0 0 2.5-2.5L12 2.5z" fill="#fff"/>
+          <path d="M19 3.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8L16.5 6l1.8-.7L19 3.5z" fill="#fff" opacity=".9"/>
+        </svg>
+      </div>
+      <div>
+        <h1>AI Transformation Center</h1>
+        <p>Model the business outcomes of redesigning core workflows around AI</p>
+      </div>
+    </div>
+    <button class="theme-btn" id="themeBtn" aria-label="Toggle theme">◐ Theme</button>
+  </header>
+
+  <p class="lede">
+    Each tab is a real, high-volume workflow from a mid-market enterprise, being re-architected
+    so AI handles the routine 80% and people own judgment, exceptions, and
+    relationships. <strong>Drag the adoption dial</strong> to watch cycle time, cost, quality, and
+    ROI move — the point isn't automation for its own sake, it's <strong>compounding business outcomes</strong>.
+  </p>
+
+  <!-- Controls -->
+  <section class="controls">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Workflow"></div>
+
+    <!-- Custom scenario builder -->
+    <div class="builder" id="builder">
+      <h3>Describe your own workflow</h3>
+      <p class="b-sub">Just the four numbers you already know. The model infers the AI-mature targets — quality, error rate, team size, and investment — from patterns across the built-in workflows, then builds the whole dashboard. Drag the dial to explore.</p>
+      <div class="fields">
+        <div class="field"><label>Workflow name</label><input id="f_name" placeholder="e.g. Claims Processing" maxlength="40"></div>
+        <div class="field"><label>Function / team <span class="hint">(optional)</span></label><input id="f_fn" placeholder="e.g. Insurance Ops"></div>
+        <div class="field"><label>Volume / month</label><input id="f_vol" type="number" min="1" placeholder="e.g. 25,000"></div>
+        <div class="field"><label>Cycle time today <span class="hint">(hrs)</span></label><input id="f_cyc_b" type="number" min="0" step="0.1" placeholder="e.g. 48"></div>
+        <div class="field"><label>Cost per case today <span class="hint">($)</span></label><input id="f_cost_b" type="number" min="0" step="0.01" placeholder="e.g. 30"></div>
+      </div>
+      <div class="builder-actions">
+        <button class="btn-primary" id="b_build">Build my dashboard</button>
+        <button class="btn-ghost" id="b_sample">Fill sample values</button>
+        <button class="btn-ghost" id="b_cancel">Cancel</button>
+        <span class="b-err" id="b_err"></span>
+      </div>
+    </div>
+
+    <div class="slider-row">
+      <label for="adopt">AI adoption of eligible work</label>
+      <div class="slider-wrap">
+        <input type="range" id="adopt" min="0" max="100" value="65" step="1" />
+        <div class="adopt-val"><span id="adoptNum">65</span><small>%</small></div>
+      </div>
+      <div class="presets" id="presets">
+        <button class="preset" data-v="0">Today (0%)</button>
+        <button class="preset" data-v="40">Pilot</button>
+        <button class="preset" data-v="75">Scaled</button>
+        <button class="preset" data-v="95">Mature</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- KPI tiles -->
+  <section class="kpis" id="kpis"></section>
+
+  <!-- Charts row -->
+  <section class="grid2">
+    <div class="panel">
+      <h2 id="lineTitle">Cycle time across a 12-month rollout</h2>
+      <p class="p-sub">S-curve adoption ramp to the selected target. Hover for any month.</p>
+      <svg id="lineChart" viewBox="0 0 640 300" role="img" aria-label="Cycle time over rollout months"></svg>
+      <div class="legend">
+        <span class="lg"><span class="sw" style="background:var(--series-1)"></span>Cycle time with AI</span>
+        <span class="lg"><span class="sw" style="background:var(--before)"></span>Pre-AI baseline</span>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Per-case economics &amp; quality</h2>
+      <p class="p-sub">Before AI vs. at current adoption.</p>
+      <svg id="barChart" viewBox="0 0 380 300" role="img" aria-label="Before vs after comparison"></svg>
+      <div class="legend">
+        <span class="lg"><span class="sw" style="background:var(--before)"></span>Before</span>
+        <span class="lg"><span class="sw" style="background:var(--series-1)"></span>With AI</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Workflow steps -->
+  <section class="panel" style="margin-bottom:22px">
+    <h2>Where the work goes — step by step</h2>
+    <p class="p-sub">Bar = time per case. As adoption rises, AI absorbs each step and its duration collapses.</p>
+    <div class="flow" id="flow"></div>
+    <div class="legend">
+      <span class="lg"><span class="sw" style="background:var(--muted)"></span>Human-owned</span>
+      <span class="lg"><span class="sw" style="background:var(--hybrid)"></span>Hybrid (AI-assisted)</span>
+      <span class="lg"><span class="sw" style="background:var(--series-1)"></span>AI-owned</span>
+      <span class="lg"><span class="sw" style="background:var(--before-soft);border:1px dashed var(--before)"></span>Original duration</span>
+    </div>
+  </section>
+
+  <!-- Transformation roadmap -->
+  <section class="panel" style="margin-bottom:22px">
+    <h2>Investment roadmap — from human to AI-owned</h2>
+    <p class="p-sub">The four phases that move this workflow along the maturity curve — each with the specific agent to build and a realistic phase investment. The dial highlights where the current adoption level lands.</p>
+    <div class="road" id="road"></div>
+    <p class="note" id="roadNote"></p>
+  </section>
+
+  <!-- ROI -->
+  <section class="panel">
+    <h2>Annualized business case</h2>
+    <p class="p-sub">Extrapolated from the current adoption level and this workflow's volume.</p>
+    <div class="roi" id="roi"></div>
+    <div class="roi-bar" id="roiBar" aria-hidden="true"></div>
+    <p class="note" id="roiNote"></p>
+  </section>
+
+  <footer>
+    <b>How to read this:</b> figures are illustrative and computed live from a transparent model
+    (baseline → AI-mature targets, interpolated by adoption with a mild ease). Volumes and rates
+    reflect typical mid-market ranges, not a specific customer. The purpose is to show the
+    <b>shape and magnitude</b> of workflow-level AI transformation — not to quote a guarantee.
+  </footer>
+</div>
+
+<div class="tt" id="tt"></div>
+
+<script>
+/* ============================================================
+   MODEL — three workflows, each with a pre-AI baseline and an
+   AI-mature target. Everything on screen is derived from these.
+   ============================================================ */
+const WORKFLOWS = [
+  {
+    id:"support", name:"Customer Support", fn:"Service Operations", icon:"🎧",
+    qualityLabel:"CSAT", qualityUnit:"", qualityHigherBetter:true,
+    errLabel:"Reopen rate", volumeLabel:"tickets / mo",
+    volume:42000, investment:1.4e6,
+    base:{cycle:26, cost:18.5, quality:74, err:12, fte:85},
+    ai:  {cycle:3.2, cost:4.8, quality:89, err:4,  fte:31},
+    journey:[
+      "Unify ticket history, KB & CRM into one context layer",
+      "Agent-assist drafts replies; reps edit and send",
+      "Tier-1 tickets resolved autonomously; complex ones escalate",
+      "Deflection insights feed KB gaps back automatically",
+    ],
+    build:[
+      "Retrieval index over KB + past tickets; PII redaction & scope guardrails",
+      "Reply-draft copilot in the agent console with cited sources",
+      "Tier-1 resolution agent with policy-bound refunds & escalation routing",
+      "KB-gap agent that mines deflections and drafts new articles",
+    ],
+    steps:[
+      {name:"Triage & route", owner:"ai",     b:14, a:0.3},
+      {name:"Gather context", owner:"ai",     b:22, a:0.5},
+      {name:"Draft resolution",owner:"hybrid", b:31, a:4},
+      {name:"Resolve / escalate",owner:"hybrid",b:26, a:9},
+      {name:"QA & follow-up", owner:"ai",     b:17, a:1.5},
+    ]
+  },
+  {
+    id:"ap", name:"Invoice Processing", fn:"Finance / Accounts Payable", icon:"🧾",
+    qualityLabel:"On-time pay", qualityUnit:"%", qualityHigherBetter:true,
+    errLabel:"Exception rate", volumeLabel:"invoices / mo",
+    volume:68000, investment:1.1e6,
+    base:{cycle:72, cost:12.9, quality:82, err:9,  fte:40},
+    ai:  {cycle:6,  cost:2.4,  quality:98, err:1.5,fte:12},
+    journey:[
+      "Digitize capture — OCR + line-item extraction on every invoice",
+      "AI proposes 3-way matches; clerks confirm exceptions",
+      "Straight-through matches auto-approve under policy thresholds",
+      "Continuous audit agent flags anomalies pre-payment",
+    ],
+    build:[
+      "OCR + line-item extraction pipeline into a normalized invoice schema",
+      "Match-proposal copilot ranking PO/receipt matches for clerk confirm",
+      "Auto-approval agent enforcing tolerance & approval-authority thresholds",
+      "Anomaly-detection agent scoring duplicate/fraud risk pre-payment",
+    ],
+    steps:[
+      {name:"Capture & OCR",   owner:"ai",     b:9,  a:0.2},
+      {name:"3-way match",     owner:"ai",     b:18, a:0.4},
+      {name:"Exception handling",owner:"hybrid",b:35, a:6},
+      {name:"Approval routing",owner:"ai",     b:22, a:1},
+      {name:"Payment posting", owner:"ai",     b:11, a:0.3},
+    ]
+  },
+  {
+    id:"sales", name:"Proposal Generation", fn:"Sales / RevOps", icon:"📝",
+    qualityLabel:"Win rate", qualityUnit:"%", qualityHigherBetter:true,
+    errLabel:"Rework rate", volumeLabel:"proposals / mo",
+    volume:3200, investment:0.9e6,
+    base:{cycle:40, cost:310, quality:22, err:15, fte:60},
+    ai:  {cycle:5,  cost:70,  quality:31, err:5,  fte:24},
+    journey:[
+      "Index past proposals, pricing & win/loss into a retrieval layer",
+      "AI drafts scoping & first-pass proposal; AEs refine",
+      "Personalized proposals auto-assembled from approved blocks",
+      "Win-pattern model tunes messaging & pricing per segment",
+    ],
+    build:[
+      "Retrieval layer over won proposals, price books & win/loss notes",
+      "Draft-proposal copilot generating scope + first pass for AE edit",
+      "Assembly agent composing proposals from approved, pricing-checked blocks",
+      "Win-pattern model that tunes messaging & pricing per segment",
+    ],
+    steps:[
+      {name:"Discovery synthesis",owner:"ai",   b:5.5,a:0.4},
+      {name:"Solution scoping", owner:"hybrid", b:9,  a:2},
+      {name:"Pricing & config", owner:"ai",     b:6,  a:0.5},
+      {name:"Draft & personalize",owner:"ai",   b:13, a:1},
+      {name:"Review & approve", owner:"human",  b:6.5,a:5},
+    ]
+  },
+  {
+    id:"hr", name:"Candidate Screening", fn:"HR / Talent Acquisition", icon:"👥",
+    qualityLabel:"Quality-of-hire", qualityUnit:"", qualityHigherBetter:true,
+    errLabel:"Mis-screen rate", volumeLabel:"applicants / mo",
+    volume:18000, investment:0.7e6,
+    base:{cycle:96, cost:22, quality:61, err:14, fte:28},
+    ai:  {cycle:8,  cost:5,  quality:78, err:5,  fte:11},
+    journey:[
+      "Structure job reqs, skills taxonomy & fair-screening rules",
+      "AI ranks & summarizes applicants; recruiters shortlist",
+      "Auto-screen against criteria; humans own final interviews",
+      "Outcome data tunes screening for quality-of-hire & equity",
+    ],
+    build:[
+      "Skills taxonomy + structured reqs; bias-audited screening ruleset",
+      "Candidate-ranking copilot with summarized fit & evidence links",
+      "Auto-screen agent scoring against criteria; humans own interviews",
+      "Feedback-loop model tuning screening on quality-of-hire & equity",
+    ],
+    steps:[
+      {name:"Parse & enrich CVs", owner:"ai",     b:20, a:0.4},
+      {name:"Skills match",       owner:"ai",     b:24, a:0.6},
+      {name:"Shortlist review",   owner:"hybrid", b:30, a:6},
+      {name:"Interview scheduling",owner:"ai",    b:15, a:1},
+      {name:"Feedback & decision",owner:"human",  b:18, a:12},
+    ]
+  },
+  {
+    id:"legal", name:"Contract Review", fn:"Legal / Procurement", icon:"⚖️",
+    qualityLabel:"Clause accuracy", qualityUnit:"%", qualityHigherBetter:true,
+    errLabel:"Risk-miss rate", volumeLabel:"contracts / mo",
+    volume:5400, investment:1.0e6,
+    base:{cycle:120, cost:180, quality:80, err:11, fte:34},
+    ai:  {cycle:14,  cost:38,  quality:96, err:2,  fte:15},
+    journey:[
+      "Build clause library, risk playbook & approved fallbacks",
+      "AI redlines against playbook; counsel reviews flags",
+      "Standard agreements auto-negotiate within guardrails",
+      "Portfolio risk model surfaces emerging exposure trends",
+    ],
+    build:[
+      "Clause library + risk playbook with approved fallback language",
+      "Redline copilot flagging deviations against the playbook for counsel",
+      "Auto-negotiation agent for standard terms within set guardrails",
+      "Portfolio-risk agent surfacing emerging exposure across contracts",
+    ],
+    steps:[
+      {name:"Ingest & classify",  owner:"ai",     b:14, a:0.3},
+      {name:"Clause extraction",  owner:"ai",     b:26, a:0.5},
+      {name:"Risk assessment",    owner:"hybrid", b:40, a:7},
+      {name:"Redline & negotiate",owner:"hybrid", b:28, a:9},
+      {name:"Approve & execute",  owner:"human",  b:12, a:6},
+    ]
+  },
+  {
+    id:"marketing", name:"Content Production", fn:"Marketing / Brand", icon:"🎨",
+    qualityLabel:"Engagement idx", qualityUnit:"", qualityHigherBetter:true,
+    errLabel:"Off-brand rate", volumeLabel:"assets / mo",
+    volume:2600, investment:0.6e6,
+    base:{cycle:56, cost:240, quality:48, err:18, fte:22},
+    ai:  {cycle:6,  cost:45,  quality:64, err:6,  fte:14},
+    journey:[
+      "Codify brand voice, assets & channel specs as a system",
+      "AI drafts variants; creatives curate and polish",
+      "On-brief assets auto-generated per channel & audience",
+      "Performance loop re-briefs generation on what converts",
+    ],
+    build:[
+      "Brand system: voice guide, asset library & per-channel spec sheets",
+      "Variant-draft copilot generating on-brand options for creatives to polish",
+      "Asset-generation agent producing per-channel, per-audience cuts on brief",
+      "Performance-loop agent re-briefing generation on what converts",
+    ],
+    steps:[
+      {name:"Brief & research",   owner:"ai",     b:10, a:1},
+      {name:"Concept & copy",     owner:"hybrid", b:16, a:3},
+      {name:"Design & assemble",  owner:"hybrid", b:14, a:2.5},
+      {name:"Localize & resize",  owner:"ai",     b:9,  a:0.4},
+      {name:"Brand & legal check",owner:"human",  b:7,  a:4},
+    ]
+  },
+];
+
+/* ---- template used when a user designs their own scenario ---- */
+function buildCustomWorkflow(inp){
+  // synthesize 5 steps that distribute the cycle time (hrs→min) by fixed weights
+  const w=[0.15,0.2,0.3,0.2,0.15];
+  const names=["Intake & classify","Gather & prepare","Core processing","Review & decision","Finalize & follow-up"];
+  const owners=["ai","ai","hybrid","hybrid","human"];
+  const bMin=inp.base.cycle*60, aMin=inp.ai.cycle*60;
+  const steps=names.map((nm,i)=>({
+    name:nm, owner:owners[i],
+    b:+(bMin*w[i]).toFixed(1), a:+(aMin*w[i]).toFixed(1)
+  }));
+  const nm=inp.name;
+  return {
+    id:"custom-"+(inp.seq), name:nm, fn:inp.fn||"Your workflow", icon:"✨", custom:true,
+    qualityLabel:inp.qualityLabel||"Quality score", qualityUnit:inp.qualityUnit||"",
+    qualityHigherBetter:true, errLabel:"Error rate", volumeLabel:inp.volumeLabel||"cases / mo",
+    volume:inp.volume, investment:inp.investment,
+    base:inp.base, ai:inp.ai,
+    journey:[
+      `Establish the data, access & guardrails ${nm.toLowerCase()} needs`,
+      `AI drafts and assists; your team reviews every output`,
+      `Routine ${nm.toLowerCase()} runs straight-through; people own exceptions`,
+      `Outcomes feed back to continuously improve ${nm.toLowerCase()}`,
+    ],
+    build:[
+      `Unified data layer + retrieval and access guardrails for ${nm.toLowerCase()}`,
+      `Draft-and-assist copilot your team reviews before anything ships`,
+      `Straight-through agent for routine cases; people own the exceptions`,
+      `Feedback-loop agent that tunes outcomes on your quality metric`,
+    ],
+    steps
+  };
+}
+
+/* ---- transformation phases (shared shape; specifics per workflow) ---- */
+const PHASES = [
+  {n:"Foundation",  range:[0,25],  owner:"Human",       theme:"Data, access & guardrails", invPct:0.35},
+  {n:"AI-Assisted", range:[25,55], owner:"Hybrid",      theme:"Copilot in the loop",       invPct:0.28},
+  {n:"AI-Owned",    range:[55,85], owner:"AI + oversight",theme:"Straight-through with exceptions",invPct:0.22},
+  {n:"Self-Improving",range:[85,100],owner:"Autonomous",  theme:"Closed-loop optimization",  invPct:0.15},
+];
+
+/* ---- state ---- */
+let current = WORKFLOWS[0];
+let adoption = 65;
+
+/* ---- helpers ---- */
+const $ = s => document.querySelector(s);
+const ease = t => t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;      // easeInOutQuad
+const lerp = (a,b,t) => a + (b-a)*t;
+const fmtMoney = v => v>=1e6 ? "$"+(v/1e6).toFixed(2)+"M" : v>=1e3 ? "$"+(v/1e3).toFixed(0)+"k" : "$"+v.toFixed(0);
+const fmtNum = v => v.toLocaleString("en-US");
+
+/* effective progress for a given adoption %, with mild diminishing ease */
+function eff(a){ return ease(a/100); }
+
+/* interpolated metric set at the current adoption */
+function metricsAt(wf, a){
+  const t = eff(a);
+  return {
+    cycle:  lerp(wf.base.cycle,  wf.ai.cycle,  t),
+    cost:   lerp(wf.base.cost,   wf.ai.cost,   t),
+    quality:lerp(wf.base.quality,wf.ai.quality,t),
+    err:    lerp(wf.base.err,    wf.ai.err,    t),
+    fte:    lerp(wf.base.fte,    wf.ai.fte,    t),
+  };
+}
+
+/* ============================================================ RENDER ============================================================ */
+function renderTabs(){
+  const el = $("#tabs"); el.innerHTML="";
+  WORKFLOWS.forEach(wf=>{
+    const b=document.createElement("button");
+    b.className="tab"; b.setAttribute("role","tab");
+    b.setAttribute("aria-selected", wf.id===current.id);
+    b.innerHTML=`<div class="tab-top"><span class="ico">${wf.icon}</span>
+      <span class="tab-name">${wf.name}</span></div>
+      <div class="tab-fn">${wf.fn} · ${fmtNum(wf.volume)} ${wf.volumeLabel}</div>`;
+    b.onclick=()=>{ current=wf; closeBuilder(); renderAll(); };
+    el.appendChild(b);
+  });
+  // "add your own" tab
+  const add=document.createElement("button");
+  add.className="tab add"; add.type="button";
+  add.textContent="＋ Add your own workflow";
+  add.onclick=openBuilder;
+  el.appendChild(add);
+}
+
+function tile(label, valHtml, deltaHtml, sub){
+  return `<div class="kpi"><div class="k-label">${label}</div>
+    <div class="k-val">${valHtml}</div>
+    ${deltaHtml||""}<div class="k-sub">${sub||""}</div></div>`;
+}
+
+function renderKpis(){
+  const m = metricsAt(current, adoption);
+  const b = current.base;
+  const cycleCut = (1 - m.cycle/b.cycle)*100;
+  const costCut  = (1 - m.cost/b.cost)*100;
+  const qDelta   = m.quality - b.quality;
+  const errCut   = (1 - m.err/b.err)*100;
+  const fteFreed = b.fte - m.fte;
+  const annualSave = (b.cost - m.cost) * current.volume * 12;
+
+  const up = (txt)=>`<div class="k-delta up"><span class="arrow">▲</span>${txt}</div>`;
+  const html = [
+    tile("Cycle time",
+      `${m.cycle.toFixed(1)}<span class="unit">hrs</span>`,
+      up(`${cycleCut.toFixed(0)}% faster`),
+      `was ${b.cycle} hrs`),
+    tile("Cost per case",
+      `$${m.cost.toFixed(2)}`,
+      up(`${costCut.toFixed(0)}% lower`),
+      `was $${b.cost.toFixed(2)}`),
+    tile(current.qualityLabel,
+      `${m.quality.toFixed(0)}${current.qualityUnit||""}`,
+      up(`+${qDelta.toFixed(0)} pts`),
+      `was ${b.quality}${current.qualityUnit||""}`),
+    tile(current.errLabel,
+      `${m.err.toFixed(1)}<span class="unit">%</span>`,
+      up(`${errCut.toFixed(0)}% fewer`),
+      `was ${b.err}%`),
+    tile("Annual savings",
+      `${fmtMoney(annualSave)}`,
+      up(`vs. pre-AI run rate`),
+      `${fmtNum(current.volume*12)} cases/yr`),
+    tile("Capacity redeployed",
+      `${fteFreed.toFixed(0)}<span class="unit">FTE</span>`,
+      up(`to higher-value work`),
+      `team of ${b.fte} → ${m.fte.toFixed(0)}`),
+  ].join("");
+  $("#kpis").innerHTML = html;
+}
+
+/* ---------- Line chart: cycle time over 12 months ---------- */
+const MONTHS = 12;
+function rolloutSeries(){
+  const targetT = eff(adoption);
+  const pts=[];
+  for(let mth=0; mth<=MONTHS; mth++){
+    // adoption ramps along an S-curve, reaching the selected target at month 12
+    const ramp = ease(mth/MONTHS);           // 0..1 shape
+    const t = targetT * ramp;                // scaled to the chosen endpoint
+    pts.push(lerp(current.base.cycle, current.ai.cycle, t));
+  }
+  return pts;
+}
+function renderLine(){
+  $("#lineTitle").textContent = `Cycle time across a 12-month rollout — ${current.name}`;
+  const W=640,H=300, pad={l:44,r:16,t:14,b:34};
+  const iw=W-pad.l-pad.r, ih=H-pad.t-pad.b;
+  const data=rolloutSeries();
+  const yMax=current.base.cycle*1.05, yMin=0;
+  const X=i=>pad.l + (i/MONTHS)*iw;
+  const Y=v=>pad.t + (1-(v-yMin)/(yMax-yMin))*ih;
+
+  let g="";
+  // horizontal gridlines + y ticks
+  const steps=4;
+  for(let s=0;s<=steps;s++){
+    const v=yMin+(yMax-yMin)*s/steps, y=Y(v);
+    g+=`<line class="grid-line" x1="${pad.l}" y1="${y.toFixed(1)}" x2="${W-pad.r}" y2="${y.toFixed(1)}"/>`;
+    g+=`<text class="tick" x="${pad.l-8}" y="${(y+3).toFixed(1)}" text-anchor="end">${v.toFixed(0)}h</text>`;
+  }
+  // baseline reference line
+  const yb=Y(current.base.cycle);
+  g+=`<line x1="${pad.l}" y1="${yb.toFixed(1)}" x2="${W-pad.r}" y2="${yb.toFixed(1)}" stroke="var(--before)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+
+  // x ticks
+  for(let mth=0;mth<=MONTHS;mth+=2){
+    g+=`<text class="tick" x="${X(mth).toFixed(1)}" y="${H-pad.b+18}" text-anchor="middle">M${mth}</text>`;
+  }
+  g+=`<line class="axis-line" x1="${pad.l}" y1="${H-pad.b}" x2="${W-pad.r}" y2="${H-pad.b}"/>`;
+
+  // area + line
+  const line=data.map((v,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+  const area=`${line} L${X(MONTHS).toFixed(1)},${(H-pad.b).toFixed(1)} L${X(0).toFixed(1)},${(H-pad.b).toFixed(1)} Z`;
+  g+=`<path d="${area}" fill="var(--series-1-soft)" opacity="0.55"/>`;
+  g+=`<path d="${line}" fill="none" stroke="var(--series-1)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  // end marker + direct label
+  const ex=X(MONTHS), ey=Y(data[MONTHS]);
+  g+=`<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/>`;
+  g+=`<text x="${(ex-6).toFixed(1)}" y="${(ey-10).toFixed(1)}" text-anchor="end" font-size="12" font-weight="700" fill="var(--series-1)">${data[MONTHS].toFixed(1)}h</text>`;
+
+  // invisible hover targets
+  let hits="";
+  data.forEach((v,i)=>{
+    hits+=`<rect x="${(X(i)-iw/MONTHS/2).toFixed(1)}" y="${pad.t}" width="${(iw/MONTHS).toFixed(1)}" height="${ih}"
+      fill="transparent" data-i="${i}" data-v="${v.toFixed(1)}"></rect>`;
+  });
+  const svg=$("#lineChart");
+  svg.innerHTML=g+`<g id="lineHover"></g>`+hits;
+
+  // hover behaviour
+  svg.querySelectorAll("rect[data-i]").forEach(r=>{
+    r.addEventListener("mousemove",e=>{
+      const i=+r.dataset.i, v=+r.dataset.v;
+      const hx=X(i), hy=Y(v);
+      $("#lineHover").innerHTML=
+        `<line x1="${hx.toFixed(1)}" y1="${pad.t}" x2="${hx.toFixed(1)}" y2="${H-pad.b}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3"/>
+         <circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/>`;
+      showTip(e, `<b>Month ${i}</b><br>Cycle time: <b>${v.toFixed(1)} hrs</b>`);
+    });
+    r.addEventListener("mouseleave",()=>{ $("#lineHover").innerHTML=""; hideTip(); });
+  });
+}
+
+/* ---------- Bar chart: before vs after (cost & quality, indexed) ---------- */
+function renderBars(){
+  const m=metricsAt(current,adoption), b=current.base;
+  // Two independent metric groups, each normalized to its own 'before' = 100%
+  const groups=[
+    {label:"Cost / case", before:b.cost, after:m.cost, fmt:v=>"$"+v.toFixed(2), lowerBetter:true},
+    {label:current.qualityLabel, before:b.quality, after:m.quality, fmt:v=>v.toFixed(0)+(current.qualityUnit||""), lowerBetter:false},
+    {label:current.errLabel, before:b.err, after:m.err, fmt:v=>v.toFixed(1)+"%", lowerBetter:true},
+  ];
+  const W=380,H=300, pad={l:12,r:12,t:10,b:44};
+  const iw=W-pad.l-pad.r, ih=H-pad.t-pad.b;
+  const gw=iw/groups.length, bw=34, gap=10;
+  let g="";
+  groups.forEach((grp,gi)=>{
+    // each group scaled so the larger of before/after fills ~85% of height
+    const mx=Math.max(grp.before,grp.after);
+    const h=v=> (v/mx)*ih*0.85;
+    const cx=pad.l+gi*gw+gw/2;
+    const x1=cx-bw-gap/2, x2=cx+gap/2;
+    const bh=h(grp.before), ah=h(grp.after);
+    const yb=pad.t+ih-bh, ya=pad.t+ih-ah;
+    // before bar
+    g+=`<rect x="${x1}" y="${yb.toFixed(1)}" width="${bw}" height="${Math.max(bh,1).toFixed(1)}" rx="4" fill="var(--before)"/>`;
+    g+=`<text x="${x1+bw/2}" y="${(yb-6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="650" fill="var(--text-secondary)">${grp.fmt(grp.before)}</text>`;
+    // after bar
+    g+=`<rect x="${x2}" y="${ya.toFixed(1)}" width="${bw}" height="${Math.max(ah,1).toFixed(1)}" rx="4" fill="var(--series-1)"/>`;
+    g+=`<text x="${x2+bw/2}" y="${(ya-6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--series-1)">${grp.fmt(grp.after)}</text>`;
+    // group label
+    g+=`<text class="tick" x="${cx}" y="${H-pad.b+18}" text-anchor="middle">${grp.label}</text>`;
+    // improvement caption
+    const imp = grp.lowerBetter ? (1-grp.after/grp.before)*100 : (grp.after-grp.before);
+    const cap = grp.lowerBetter ? `−${imp.toFixed(0)}%` : `+${imp.toFixed(0)}`;
+    g+=`<text x="${cx}" y="${H-pad.b+32}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--good)">${cap}</text>`;
+  });
+  g+=`<line class="axis-line" x1="${pad.l}" y1="${(pad.t+ih).toFixed(1)}" x2="${W-pad.r}" y2="${(pad.t+ih).toFixed(1)}"/>`;
+  $("#barChart").innerHTML=g;
+}
+
+/* ---------- Workflow step timeline ---------- */
+function renderFlow(){
+  const t=eff(adoption);
+  const el=$("#flow"); el.innerHTML="";
+  const maxB=Math.max(...current.steps.map(s=>s.b));
+  current.steps.forEach(s=>{
+    const cur=lerp(s.b, s.a, t);
+    const beforePct=(s.b/maxB)*100;
+    const afterPct=(cur/maxB)*100;
+    // owner shifts toward AI as adoption rises; 'human' steps stay human
+    let ownerNow=s.owner, ownerTxt;
+    if(s.owner==="human"){ ownerTxt="Human-owned"; ownerNow="human"; }
+    else if(adoption<25){ ownerNow="human"; ownerTxt="Human today"; }
+    else if(adoption<70){ ownerNow="hybrid"; ownerTxt="AI-assisted"; }
+    else { ownerNow=s.owner; ownerTxt = s.owner==="ai"?"AI-owned":"AI-assisted"; }
+    const hy = ownerNow!=="ai" ? "hy":"";
+    const row=document.createElement("div");
+    row.className="step";
+    row.innerHTML=`
+      <div class="s-name">${s.name}<span class="owner ${ownerNow}">${ownerTxt}</span></div>
+      <div class="bar-track" title="${s.name}">
+        <div class="bar-before" style="width:${beforePct.toFixed(1)}%"></div>
+        <div class="bar-after ${hy}" style="width:${afterPct.toFixed(1)}%"></div>
+      </div>
+      <div class="s-time"><b>${cur.toFixed(1)}m</b> / ${s.b}m</div>`;
+    // tooltip on the bar
+    const track=row.querySelector(".bar-track");
+    track.addEventListener("mousemove",e=>showTip(e,
+      `<b>${s.name}</b><br>Now: <b>${cur.toFixed(1)} min</b> · Was: ${s.b} min<br>${ownerTxt}`));
+    track.addEventListener("mouseleave",hideTip);
+    el.appendChild(row);
+  });
+}
+
+/* ---------- ROI panel ---------- */
+function renderRoi(){
+  const m=metricsAt(current,adoption), b=current.base;
+  const annualVol=current.volume*12;
+  const annualSave=(b.cost-m.cost)*annualVol;
+  const inv=current.investment;
+  const roiX = annualSave/inv;
+  const paybackMo = annualSave>0 ? (inv/annualSave)*12 : Infinity;
+  const netYr1 = annualSave - inv;
+
+  $("#roi").innerHTML=`
+    <div class="r-cell"><div class="r-val pos">${fmtMoney(annualSave)}</div><div class="r-label">Gross annual savings</div></div>
+    <div class="r-cell"><div class="r-val ${netYr1>=0?'pos':''}">${netYr1>=0?'':'−'}${fmtMoney(Math.abs(netYr1))}</div><div class="r-label">Net year 1 (after ${fmtMoney(inv)} invest)</div></div>
+    <div class="r-cell"><div class="r-val pos">${paybackMo===Infinity?'—':paybackMo.toFixed(1)}<span style="font-size:16px"> mo</span></div><div class="r-label">Payback period</div></div>`;
+
+  // stacked bar: investment vs annual savings
+  const total=Math.max(inv,annualSave,1);
+  const costPct=(inv/total)*100, savePct=(annualSave/total)*100;
+  $("#roiBar").innerHTML=
+    `<div class="seg-cost" style="width:${costPct.toFixed(1)}%" title="Investment"></div>
+     <div class="seg-save" style="width:${savePct.toFixed(1)}%" title="Annual savings"></div>`;
+  $("#roiNote").innerHTML = annualSave>0
+    ? `At ${adoption}% adoption this workflow returns <b>${roiX.toFixed(1)}×</b> its ${fmtMoney(inv)} investment every year — on ${fmtNum(annualVol)} cases annually.`
+    : `Set adoption above 0% to model returns.`;
+}
+
+/* ---------- Transformation roadmap ---------- */
+function renderRoad(){
+  const el=$("#road"); el.innerHTML="";
+  // active phase = the one whose range contains the current adoption
+  let activeIdx=PHASES.findIndex(p=>adoption>=p.range[0] && adoption<p.range[1]);
+  if(adoption>=100) activeIdx=PHASES.length-1;
+  if(activeIdx<0) activeIdx=0;
+  PHASES.forEach((p,i)=>{
+    const state = i<activeIdx ? "done" : i===activeIdx ? "active" : "";
+    const mark  = i<activeIdx ? "✓" : (i+1);
+    const div=document.createElement("div");
+    div.className="phase "+state;
+    const phaseInv = current.investment * p.invPct;
+    const buildTxt = (current.build && current.build[i]) || current.journey[i];
+    div.innerHTML=`
+      <div class="ph-head">
+        <span class="ph-dot">${mark}</span>
+        <span class="ph-name">${p.n}</span>
+        <span class="ph-range">${p.range[0]}–${p.range[1]}%</span>
+      </div>
+      <div class="ph-invest"><b>${p.theme}.</b> ${current.journey[i]}</div>
+      <div class="ph-build"><span class="ph-tag">Build</span> ${buildTxt}</div>
+      <div class="ph-cost">~${fmtMoney(phaseInv)} <span class="ph-cost-lbl">phase investment</span></div>
+      <span class="ph-owner">${p.owner}</span>`;
+    el.appendChild(div);
+  });
+  const p=PHASES[activeIdx];
+  $("#roadNote").innerHTML=`At <b>${adoption}%</b> adoption, ${current.name} is in the <b>${p.n}</b> phase — ${current.journey[activeIdx].charAt(0).toLowerCase()+current.journey[activeIdx].slice(1)}.`;
+}
+
+/* ---------- tooltip ---------- */
+const tt=$("#tt");
+function showTip(e,html){ tt.innerHTML=html; tt.style.opacity="1";
+  const x=e.clientX+14, y=e.clientY+14;
+  tt.style.left=Math.min(x, window.innerWidth-tt.offsetWidth-10)+"px";
+  tt.style.top=y+"px"; }
+function hideTip(){ tt.style.opacity="0"; }
+
+/* ---------- custom scenario builder ---------- */
+let customSeq=0;
+function openBuilder(){ $("#builder").classList.add("open"); $("#builder").scrollIntoView({behavior:"smooth",block:"nearest"}); }
+function closeBuilder(){ $("#builder").classList.remove("open"); $("#b_err").textContent=""; }
+
+function fillSample(){
+  const s={f_name:"Claims Processing",f_fn:"Insurance Ops",f_vol:25000,f_cyc_b:48,f_cost_b:30};
+  for(const k in s) $("#"+k).value=s[k];
+}
+
+function num(id){ const v=parseFloat($("#"+id).value); return isNaN(v)?null:v; }
+
+/* Infer an AI-mature scenario from just today's numbers, using the ratios
+   that hold across the six built-in workflows (~88% faster cycle, ~75% lower
+   cost, quality up, errors down ~75%, team roughly halved). Investment scales
+   with the savings it unlocks, clamped to a sensible mid-market band. */
+function deriveDefaults(name, volume, cycleB, costB){
+  const round1 = x => +x.toFixed(1);
+  const fteB = Math.max(5, Math.round(volume/500));
+  const annualSave = (costB - costB*0.25) * volume * 12;
+  const invRaw = Math.min(2.5e6, Math.max(0.5e6, annualSave*0.25));
+  return {
+    volumeLabel:"cases / mo",
+    qualityLabel:"Quality score", qualityUnit:"",
+    investment: Math.round(invRaw/5e4)*5e4,
+    base:{cycle:cycleB,               cost:costB,             quality:76, err:12, fte:fteB},
+    ai:  {cycle:round1(cycleB*0.12),  cost:round1(costB*0.25),quality:92, err:3,  fte:Math.max(3, Math.round(fteB*0.4))},
+  };
+}
+
+function buildFromForm(){
+  const name=$("#f_name").value.trim();
+  const req={cyc_b:num("f_cyc_b"),cost_b:num("f_cost_b"),vol:num("f_vol")};
+  const err=$("#b_err");
+  if(!name){ err.textContent="Give the workflow a name."; return; }
+  for(const k in req){ if(req[k]===null){ err.textContent="Fill in volume, cycle time, and cost per case."; return; } }
+  if(req.vol<=0 || req.cyc_b<=0 || req.cost_b<=0){ err.textContent="Volume, cycle time, and cost must all be positive."; return; }
+
+  const d=deriveDefaults(name, req.vol, req.cyc_b, req.cost_b);
+  const inp={
+    seq:++customSeq, name, fn:$("#f_fn").value.trim(), volume:req.vol, investment:d.investment,
+    volumeLabel:d.volumeLabel, qualityLabel:d.qualityLabel, qualityUnit:d.qualityUnit,
+    base:d.base, ai:d.ai,
+  };
+  const wf=buildCustomWorkflow(inp);
+  // replace any prior custom workflow so the tab list stays tidy
+  const idx=WORKFLOWS.findIndex(w=>w.custom);
+  if(idx>=0) WORKFLOWS.splice(idx,1);
+  WORKFLOWS.push(wf);
+  current=wf; adoption=65; $("#adopt").value=65; $("#adoptNum").textContent=65;
+  closeBuilder(); renderAll();
+}
+
+$("#b_build").addEventListener("click",buildFromForm);
+$("#b_sample").addEventListener("click",fillSample);
+$("#b_cancel").addEventListener("click",closeBuilder);
+
+/* ---------- master render ---------- */
+function renderAll(){
+  renderTabs(); renderKpis(); renderLine(); renderBars(); renderFlow(); renderRoad(); renderRoi();
+}
+
+/* ---------- events ---------- */
+$("#adopt").addEventListener("input",e=>{
+  adoption=+e.target.value; $("#adoptNum").textContent=adoption;
+  renderKpis(); renderLine(); renderBars(); renderFlow(); renderRoad(); renderRoi();
+});
+$("#presets").addEventListener("click",e=>{
+  const btn=e.target.closest(".preset"); if(!btn)return;
+  adoption=+btn.dataset.v; $("#adopt").value=adoption; $("#adoptNum").textContent=adoption;
+  renderKpis(); renderLine(); renderBars(); renderFlow(); renderRoad(); renderRoi();
+});
+$("#themeBtn").addEventListener("click",()=>{
+  const r=document.documentElement;
+  r.dataset.theme = r.dataset.theme==="dark" ? "light":"dark";
+  renderLine(); renderBars();   // re-read palette-dependent SVG fills
+});
+window.addEventListener("resize",()=>{ /* SVG is viewBox-scaled; tooltip only */ });
+
+renderAll();
+</script>
+</body>
+</html>
